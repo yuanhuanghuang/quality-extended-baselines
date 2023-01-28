@@ -9,7 +9,7 @@ import this_io
 import json
 from bs4 import BeautifulSoup
 import sys
-sys.path.append('/home/yuanhuang/quality2/quality/baselines')
+#sys.path.append('/home/yuanhuang/quality2/quality/baselines')
 import numpy as np
 import nltk
 import transformers
@@ -119,6 +119,58 @@ class DPRScorer:
         with torch.no_grad():
             out = self.question_encoder(**query_batch)
         return out.pooler_output[0].cpu().numpy()
+
+    def score(self, reference: str, target: str):
+        # Reference <- question
+        # Target <- context
+        if self.use_cache:
+            if reference not in self.cache:
+                self.cache[reference] = self._embed_question(reference)
+            if target not in self.cache:
+                self.cache[target] = self._embed_context(target)
+            ref_embed = self.cache[reference]
+            tgt_embed = self.cache[target]
+        else:
+            ref_embed = self._embed_question(reference)
+            tgt_embed = self._embed_context(target)
+        return -np.linalg.norm(ref_embed - tgt_embed)
+
+class GTRScorer:
+    def __init__(self,
+                 device=None,
+                 use_cache=True, verbose=True):
+        if device is None:
+            device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+        from sentence_transformers import SentenceTransformer
+        self.encoder =  SentenceTransformer('sentence-transformers/gtr-t5-base').to(device)
+        #self.tokenizer = transformers.DPRQuestionEncoderTokenizer.from_pretrained(question_encoder_name)
+        #self.context_encoder = transformers.DPRContextEncoder.from_pretrained(context_encoder_name).to(device)
+        #self.question_encoder = transformers.DPRQuestionEncoder.from_pretrained(question_encoder_name).to(device)
+        self.device = device
+        self.use_cache = use_cache
+        if use_cache:
+            self.cache = {}
+        else:
+            self.cache = None
+        self.verbose = verbose
+        self.unk_set = set()
+
+    def _convert_to_batch(self, string):
+        #return {k: torch.tensor([v]).to(self.device) for k, v in self.tokenizer(string).items()}
+        return string
+
+    def _embed_context(self, context: str):
+        context_batch = self._convert_to_batch(context)
+        with torch.no_grad():
+            out = self.encoder.encode(context_batch)
+        #return out.pooler_output[0].cpu().numpy()
+        return out
+    def _embed_question(self, question: str):
+        query_batch = self._convert_to_batch(question)
+        with torch.no_grad():
+            out = self.encoder.encode(query_batch)
+        #return out.pooler_output[0].cpu().numpy()
+        return out
 
     def score(self, reference: str, target: str):
         # Reference <- question

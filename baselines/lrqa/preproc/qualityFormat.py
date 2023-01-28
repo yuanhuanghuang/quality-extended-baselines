@@ -43,6 +43,8 @@ def get_scorer(scorer_name, args):
                 ))
         elif scorer_name == "dpr":
             return extraction.DPRScorer(device="cuda:0")
+        elif scorer_name == "gtr":
+            return extraction.GTRScorer(device="cuda:0")
         else:
             raise KeyError(scorer_name)
 def main():

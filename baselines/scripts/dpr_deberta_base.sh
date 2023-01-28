@@ -1,13 +1,14 @@
 #!/bin/bash
-cd /home/yuanhuang/quality2/quality/baselines
+cd /home/yuanhuang/quality_yuan/baselines
+export PYTHONPATH=/home/yuanhuang/quality_yuan/baselines:${PYTHONPATH} 
 #microsoft/deberta-v3-base
 #dpr_question_sentence_transformer
-EXPDIR=/home/yuanhuang/quality2/quality/baselines/models/dpr_extraction_deberta_base-dpr_extraction_question_question_opt_ctx_test2
+EXPDIR=/home/yuanhuang/quality_yuan/baselines/models/gtr-t5base_deberta-base
 GRAD_ACCUM_STEPS=4
 python -m pdb lrqa/run_lrqa.py \
     --model_name_or_path microsoft/deberta-v3-base\
     --model_mode mc \
-    --task_base_path  /home/yuanhuang/quality2/quality/data/dpr_extraction_question  \
+    --task_base_path  /home/yuanhuang/quality_yuan/data/gtr-t5-base_question  \
     --task_name custom \
     --output_dir ${EXPDIR} \
     --per_device_train_batch_size 4 \

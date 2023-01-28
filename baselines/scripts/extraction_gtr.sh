@@ -6,6 +6,6 @@ python -m pdb  lrqa/preproc/qualityFormat.py \
 	--input_base_path ../data/v1.0.1 \
         --output_base_path ${OUTDIR} \
         --scorer gtr \
-	--query_type question \
+	--query_type question 
 cp resources/example_jsonl_task/test.jsonl ${OUTDIR}
 cp resources/example_jsonl_task/config.json ${OUTDIR}

@@ -1,7 +1,7 @@
 import transformers
 from transformers.models.deberta_v2.modeling_deberta_v2 import ContextPooler, DebertaV2Model
 from transformers.models.deberta_v2.modeling_deberta_v2 import StableDropout, DebertaV2ForMultipleChoice
-from transformers.modeling_roberta import RobertaModel,RobertaEmbeddings,RobertaPooler,BaseModelOutputWithPoolingAndCrossAttentions,RobertaEncoder
+#from transformers.modeling_roberta import RobertaModel,RobertaEmbeddings,RobertaPooler,BaseModelOutputWithPoolingAndCrossAttentions,RobertaEncoder
 from torch import nn,tensor
 from torch import argmax
 import torch
