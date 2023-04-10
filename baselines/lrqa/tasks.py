@@ -76,6 +76,7 @@ class Task:
             for idx, ex_labels in enumerate(label_ids):
                 ex_labels[ex_labels == -100] = 1
                 total += 1
+                print(ex_labels,preds[idx])
                 if (ex_labels == preds[idx]).all():
                     num_correct += 1
             return {'accuracy': num_correct / total}
@@ -155,14 +156,27 @@ class CustomJSONLTask(Task):
     def get_datasets(self) -> dict:
         phases = ["train", "validation", "test"]
         dataset_dict = {}
+
+        def str2int(example): # map operation to each example
+            example['label'] = int(example['label'])
+            return example
         for phase in phases:
             phase_path = os.path.join(self.base_path, f"{phase}.jsonl")
             if not os.path.exists(phase_path):
                 continue
+
             dataset_dict[phase] = datasets.load_dataset(
                 "json",
                 data_files=phase_path,
             )["train"]  # <- yes this is weird
+            '''
+            label = dataset_dict[phase]['label']
+            new_label = []
+            for i in label:
+                new_label.append(int(i))
+            dataset_dict[phase] = dataset_dict[phase].remove_column('label').add_column('label',new_label)
+            '''
+            dataset_dict[phase] = dataset_dict[phase].map(str2int)
         return dataset_dict
 
     @classmethod

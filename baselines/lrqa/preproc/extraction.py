@@ -346,6 +346,30 @@ def process_file_long(input_path, output_path, strip_html=False):
             })
             i += 1
     this_io.write_jsonl(out, output_path)
+    
+def question_only(input_path, output_path, strip_html=False):
+    data = this_io.read_jsonl(input_path)
+    out = []
+    for row in data:
+        i = 1
+        if strip_html:
+            context = format_nice_text("\n\n".join(row["article"]))
+        else:
+            context = row["article"]
+        while True:
+            if f"question{i}" not in row:
+                break
+            out.append({
+                "context": "",
+                "query": " " + row[f"question{i}"].strip(),
+                "option_0": " " + row[f"question{i}option1"].strip(),
+                "option_1": " " + row[f"question{i}option2"].strip(),
+                "option_2": " " + row[f"question{i}option3"].strip(),
+                "option_3": " " + row[f"question{i}option4"].strip(),
+                "label": row[f"question{i}_gold_label"] - 1,
+            })
+            i += 1
+    this_io.write_jsonl(out, output_path)
 
 def process_file(input_path, output_path, phase, args, scorer: SimpleScorer, query_type="question", max_word_count=300,
                  verbose=False, clean_text=True,smooth=False,M=8,smooth_mean=False):

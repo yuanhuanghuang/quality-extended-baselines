@@ -61,6 +61,8 @@ def tokenize_examples_for_all_opts_mc_model(examples, tokenizer, max_seq_length:
     target_strs = []
     eos = '<eos>'
     eos_token = tokenizer(eos)['input_ids'][1]
+    #special_tokens_dict = {'additonal_special_tokens': ['<eos>']}
+    #num_added_toks = tokenizer.add_special_tokens(special_tokens_dict)
     for i in range(len(examples[option_keys[0]])):
         #There are all 6 <eos>
         #I can set only 4 <eos>
@@ -79,22 +81,54 @@ def tokenize_examples_for_all_opts_mc_model(examples, tokenizer, max_seq_length:
         return_tensors="pt",
     )
 
+    prob_id = []
     index_map = []
     for i in range(len(tokenized_inputs['input_ids'])):
         this_map=[]
         for ind in range(len(tokenized_inputs['input_ids'][i].tolist())):
             if tokenized_inputs['input_ids'][i][ind] == eos_token:
                 this_map.append(ind)
+        if len(this_map) != 4:
+            prob_id.append(i)
+            continue
         index_map.append(this_map)
+    all_id = []
+    for i in range(len(tokenized_inputs['input_ids'])):
+        if i not in prob_id:
+            all_id.append(i)
+    if prob_id:
+        #import tensorflow as tf
+        for key in tokenized_inputs.keys():
+            #print(key)
+            #print(tf.shape(tokenized_inputs[key]))
+            tokenized_inputs[key]=tokenized_inputs[key][all_id,:]
+            #print(tf.shape(tokenized_inputs[key]))
+        import random
+        complement = random.sample(all_id,len(prob_id))
+        print(prob_id)
+        new_t = []
+        for i in range(len(target_strs)):
+            if i not in prob_id:
+                new_t.append(target_strs[i])
+        import ipdb
+        #ipdb.set_trace()
+        for i in complement:
+            new_t.append(new_t[i])
+            index_map.append(index_map[i])
+            for key in tokenized_inputs.keys():
+                tokenized_inputs[key] = torch.cat((tokenized_inputs[key],tokenized_inputs[key][i].view(1,512)))
+    else:
+        new_t = target_strs
     index_map = torch.tensor(index_map)
-
     tokenized_targets = tokenizer(
-        target_strs,
+        new_t,
         max_length=max_seq_length,
         padding=padding_strategy,
         truncation=truncation_strategy,
         return_tensors="pt",
     )
+    
+    #ipdb.set_trace()
     target_ids = tokenized_targets["input_ids"]
     target_ids[target_ids[:, :] == tokenizer.pad_token_id] = -100
 
