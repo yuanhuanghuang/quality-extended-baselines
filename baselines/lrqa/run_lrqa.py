@@ -1,7 +1,7 @@
 import csv
 import sys
 #sys.path.append('/home/yuanhuang/quality2/quality/baselines')
-sys.path.append('/home/yuanhuang/quality_backup_nov22/quality/baselines')
+#sys.path.append('/home/yuanhuang/quality_backup_nov22/quality/baselines')
 import numpy as np
 import os
 import torch
@@ -153,6 +153,8 @@ def main():
 
         if my_args.input_mode == "concat" :
             eos = '<eos>'
+            mask = '<mask>'
+            tokenizer.add_tokens(mask)
             tokenizer.add_tokens(eos)
             #eos_token = tokenizer(eos)['input_ids'][1]
             if 'deberta' in model_args.model_name_or_path:

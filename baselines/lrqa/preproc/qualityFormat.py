@@ -43,6 +43,8 @@ def get_scorer(scorer_name, args):
                 ))
         elif scorer_name == "dpr":
             return extraction.DPRScorer(device="cuda:0")
+        elif scorer_name == "gtr":
+            return extraction.GTRScorer(device="cuda:0")
         else:
             raise KeyError(scorer_name)
 def main():
@@ -71,6 +73,8 @@ def main():
                         help="chunk size")
     parser.add_argument("--longformer", action='store_true', default=False,
                         help="If use smooth mean method")
+    parser.add_argument("--question_only", action='store_true', default=False,
+                        help="If generate question only data")
     args = parser.parse_args()
     os.makedirs(args.output_base_path, exist_ok=True)
     scorer = get_scorer(scorer_name=args.scorer, args=args)
@@ -81,6 +85,11 @@ def main():
         f(args.input_base_path)
         if (args.longformer):
             extraction.process_file_long(
+                input_path=os.path.join(args.input_base_path, f"{phase}.jsonl"),
+                output_path=os.path.join(args.output_base_path, f"{phase}.jsonl"),
+            )
+        elif (args.question_only):
+            extraction.question_only(
                 input_path=os.path.join(args.input_base_path, f"{phase}.jsonl"),
                 output_path=os.path.join(args.output_base_path, f"{phase}.jsonl"),
             )

@@ -1,0 +1,8 @@
+data/
+baselines/models/
+baselines/scripts/slurm_output/
+
+**/__pycache__/**
+*.pyc
+*.json
+*.log

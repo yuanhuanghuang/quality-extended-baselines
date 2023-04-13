@@ -1,0 +1,14 @@
+{
+    "input_base_path": "../data/v1.0.1",
+    "output_base_path": "../data/gtr-t5-base_question",
+    "scorer": "gtr",
+    "query_type": "question",
+    "fasttext_path": "/path/to/crawl-300d-2M.vec",
+    "smooth": false,
+    "M": 8,
+    "smooth_mean": false,
+    "sliding_window": false,
+    "window_size": 100,
+    "max_word_count": 300,
+    "longformer": false
+}
