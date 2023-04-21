@@ -84,7 +84,6 @@ class FastTextScorer:
             tgt_embed = self._embed_single(target)
         return cosine_similarity(ref_embed, tgt_embed)
 
-
 class DPRScorer:
     def __init__(self,
                  context_encoder_name="facebook/dpr-ctx_encoder-multiset-base",
@@ -292,6 +291,77 @@ def get_top_sentences(query: str, sent_data: list, max_word_count: int, scorer: 
     # Re-condense article
     shortened_article = " ".join(sent_data[sent_idx]["text"] for sent_idx in sorted(chosen_sent_indices))
     return shortened_article,sorted_scores,chosen_sent_indices
+def get_top_sentences2(query: str, sent_data: list, max_word_count: int, scorer: SimpleScorer, smooth = False, M = 9, smooth_mean = False):
+    scores = []#added
+    score = []
+
+    if smooth:
+        for sent_idx, sent_dict in enumerate(sent_data):
+            score.append(float(scorer.score(query, sent_dict["text"])))
+            #scores.append((sent_idx, float(scorer.score(query, sent_dict["text"]))))
+        #import ipdb;ipdb.set_trace()
+        if smooth_mean:
+            score_mean = np.mean(score)
+            for i in range(len(score)):
+                if score[i] < score_mean:
+                    score[i] = score_mean
+        score_smooth = smooth2nd(score,M)
+        for id in range(len(sent_data)):
+            scores.append((id,score_smooth[id]))
+    else:
+        for sent_idx, sent_dict in enumerate(sent_data):
+            #score.append(float(scorer.score(query, sent_dict["text"])))
+            scores.append((sent_idx, float(scorer.score(query, sent_dict["text"]))))
+    # Sort by score, in descending order
+    sorted_scores = sorted(scores, key=lambda _: _[1], reverse=True)
+
+    selected_span = [] # get rid of repeated chunks
+    # Choose highest scoring sentences
+    chosen_sent_indices = []
+    total_word_count = 0
+    for sent_idx, score in sorted_scores:
+        span = 'span'
+        if span in sent_data[sent_idx].keys():
+            if sent_data[sent_idx]["span"][0] in selected_span:
+                continue
+            sent_word_count = sent_data[sent_idx]["word_count"]
+            if total_word_count + sent_word_count > max_word_count:
+                break
+            chosen_sent_indices.append(sent_idx)
+            for i in sent_data[sent_idx]["span"]:
+                selected_span.append(i)
+            total_word_count += sent_word_count
+        else:
+            sent_word_count = sent_data[sent_idx]["word_count"]
+            if total_word_count + sent_word_count > max_word_count:
+                break
+            chosen_sent_indices.append(sent_idx)
+            total_word_count += sent_word_count
+    l = len(chosen_sent_indices)-1
+    new_chosen = []
+    m = 0
+    while l>0 and m<len(chosen_sent_indices):
+        for k in range(1,4):
+            this_s1 = float(scorer.score(sent_data[chosen_sent_indices[m]]['text'], sent_data[chosen_sent_indices[m]+k]['text'])) + 1
+            this_s2 = float(scorer.score(sent_data[chosen_sent_indices[m]]['text'],
+                                         sent_data[chosen_sent_indices[m] - k]['text'])) + 1
+
+            if this_s1>0.3:
+                l-=1
+                chosen_sent_indices.pop(-1)
+                chosen_sent_indices.append(chosen_sent_indices[m]+k)
+            if this_s2>0.3:
+                l-=1
+                chosen_sent_indices.pop(-1)
+                chosen_sent_indices.append(chosen_sent_indices[m] - k)
+        m += 1
+
+
+
+    # Re-condense article
+    shortened_article = " ".join(sent_data[sent_idx]["text"] for sent_idx in sorted(chosen_sent_indices))
+    return shortened_article,sorted_scores,chosen_sent_indices
+
 
 def smooth2nd(x,M):
     K = round(M/2-0.1)
@@ -390,6 +460,13 @@ def process_file(input_path, output_path, phase, args, scorer: SimpleScorer, que
                 break
             if query_type == "question":
                 query = row[f"question{i}"].strip()
+            elif 'false' in query_type:
+                opt_idx = int(query_type[-1])
+                label = int(row[f"question{i}_gold_label"].strip())
+                all_label = [1,2,3,4]
+                all_label.remove(label)
+                idx = all_label[opt_idx]
+                query = row[f"question{i}option{idx}"].strip()
             elif query_type == "oracle_answer":
                 query = row[f"question{i}option{row[f'question{i}_gold_label']}"].strip()
             elif query_type == "oracle_question_answer":
@@ -450,7 +527,6 @@ def process_file(input_path, output_path, phase, args, scorer: SimpleScorer, que
                     for ind in cur_indices:
                         chosen_indices.add(ind)
 
-
                 opt = 1
                 query_str = row[f"question{i}option{opt}"].strip()
 
@@ -480,8 +556,6 @@ def process_file(input_path, output_path, phase, args, scorer: SimpleScorer, que
                     smooth_mean=smooth_mean,
                 )
             else:
-
-
                 shortened_article, sorted_score, chosen_indices = get_top_sentences(
                     query=query,
                     sent_data=sent_data,
@@ -513,7 +587,7 @@ def process_file(input_path, output_path, phase, args, scorer: SimpleScorer, que
     this_io.write_jsonl(all_sent_data, sent_data_path)
 
     #import ipdb;ipdb.set_trace()
-    json.dump(dpr_score,open(score_path, 'w'),
-              sort_keys=True, indent=4, separators=(',', ': '))
-    json.dump(all_chosen_indices, open(chosen_indices_path, 'w'),
-              sort_keys=True, indent=4, separators=(',', ': '))
+    # json.dump(dpr_score,open(score_path, 'w'),
+    #           sort_keys=True, indent=4, separators=(',', ': '))
+    # json.dump(all_chosen_indices, open(chosen_indices_path, 'w'),
+    #           sort_keys=True, indent=4, separators=(',', ': '))

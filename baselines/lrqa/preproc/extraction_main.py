@@ -29,7 +29,7 @@ def main():
     parser.add_argument("--scorer", type=str, default="rouge",
                         help="{rouge, fasttext, dpr}")
     parser.add_argument("--query_type", type=str, default="question",
-                        help="{question, oracle_answer, oracle_question_answer}")
+                        help="{question, oracle_answer, oracle_question_answer，false_opt_i(i = 0,1,2)}")
     parser.add_argument("--fasttext_path", type=str, default="/path/to/crawl-300d-2M.vec",
                         help="Pickle of fasttext vectors. (Only used for fasttext.)")
     args = parser.parse_args()
