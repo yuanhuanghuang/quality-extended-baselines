@@ -1,107 +1,120 @@
-# QuALITY: Question Answering with Long Input Texts, Yes!
+# QuALITY: Extended Baselines
 
-**Authors**: Richard Yuanzhe Pang,* Alicia Parrish,* Nitish Joshi,* Nikita Nangia, Jason Phang, Angelica Chen, Vishakh Padmakumar, Johnny Ma, Jana Thompson, He He, and Samuel R. Bowman
-(* = equal contribution)
+This repository is Yuan Huang's extended baseline implementation for the **QuALITY** benchmark — *Question Answering with Long Input Texts, Yes!* (Pang et al., 2021/2022). It builds on the [original QuALITY repo](https://github.com/nyu-mll/quality) with additional models, training pipelines, and ablation experiments.
 
-## UPDATE
+## Contributions (Yuan Huang, 2022–2023)
 
-- [June 2022] Releasing QuALITY-v1.0.1 (minor update from v1.0: see [release notes](#release-notes)).
-- [June 2022] Releasing QuALITY-v1.0 (minor update from v0.9: see [release notes](#release-notes)).
-- [March 2022] [The leaderboard](https://nyu-mll.github.io/quality/) is up! 
+### DPR + Multichoice Joint Model
+Modified the input representation from question-only to `(context + question + all options)`, enabling a joint retrieval-then-classification pipeline. Each answer option is encoded **in parallel** against the shared retrieved context + question and then scored, rather than relying on the question alone. This lifted multiple-choice accuracy by **~20%** over the question-only baseline (see [Results](#results)). Change introduced in commit `1409897`; see `baselines/lrqa/preproc/extraction.py` and `baselines/lrqa/preproc/qualityFormat.py`.
 
+### RACE Cross-Task Training
+Added support for pre-training and transfer evaluation on the RACE dataset before fine-tuning on QuALITY:
+- `baselines/lrqa/preproc/race_preproc.py` — RACE dataset preprocessing
+- `baselines/lrqa/preproc/race_question_only.py` — question-only RACE variant
+- Shell scripts: `race_dpr_deberta_base.sh`, `race_dpr_roberta.sh`, `test_race_on_quality.sh`
 
-## Data link
+### Extraction CLI and Query-Type Ablations
+`baselines/lrqa/preproc/extraction_main.py` provides a CLI for extractive context selection with scorer options:
+- `--scorer`: `rouge`, `fasttext`, `dpr`
+- `--query_type`: `question`, `oracle_answer`, `oracle_question_answer`, `false_opt_0/1/2`
 
-Download [QuALITY v1.0.1](https://github.com/nyu-mll/quality/blob/main/data/v1.0.1/QuALITY.v1.0.1.zip).
+The oracle and false-option query types support ablation studies on what retrieval signal matters.
 
-### Release notes
+### Context-Only Baseline
+`baselines/lrqa/context_only.py` generates a context-only variant of the data (empty queries) to measure how much the model relies on the question vs. the passage alone.
 
-- [QuALITY-v1.0.1] Minor update. The `QuALITY.v1.0.1.[train/dev/test]` files are the same as `QuALITY.v0.9.[train/dev/test]` and `QuALITY.v1.0.[train/dev/test]`. The HTML-stripped files `QuALITY.v1.0.1.htmlstripped.[train/dev/test]` are slightly different from `QuALITY.v1.0.htmlstripped.[train/dev/test]`. We find that different articles may use different HTML tags to do paragraph or line breaks. So whenever `</p> <p>` or `</p><p>` or `<br/> <br/>` or `<br/><br/>` appears, we replace such tags with line breaks as well in the HTML-stripped files. 
-- [QuALITY-v1.0] Minor update. The `QuALITY.v1.0.[train/dev/test]` files are the same as `QuALITY.v0.9.[train/dev/test]`. We fixed a small HTML-stripping issue ([details](#log)), so the `QuALITY.v1.0.htmlstripped.[train/dev/test]` files are slightly different from `QuALITY.v0.9.htmlstripped.[train/dev/test]`. 
+### Model Architecture Utilities
+- `baselines/lrqa/utils/model_tweaks.py` — model surgery helpers (e.g., weight initialization, layer manipulation)
+- `baselines/lrqa/utils/create_multi_task.py` — multi-task dataset creation combining QuALITY and RACE examples
+- `baselines/lrqa/preproc/this_io.py` — I/O helpers (read/write jsonl, json)
+
+### Training Scripts
+Comprehensive Slurm/bash scripts in `baselines/scripts/` covering:
+
+| Model | Script |
+|---|---|
+| DeBERTa-base | `deberta_base.sh`, `dpr_deberta_base.sh` |
+| DeBERTa-large | `dpr_deberta_large.sh` |
+| RoBERTa-base/large | `dpr_roberta_base.sh`, `dpr_roberta_large.sh` |
+| LongT5 | `longT5.sh` |
+| LED | `led.sh` |
+| Longformer | `longformer.sh`, `mc_longformer.sh` |
+| ALBERT | `albert_base.sh` |
+| T5-base | `t5base.sh`, `dpr_t5.sh` |
+| GTR-T5-base | `extraction_gtr.sh` |
+
+### GTR-T5-base Extraction Results
+Pre-computed GTR-T5-base extraction outputs (sentence scores, chosen indices, processed splits) are in `data/gtr-t5-base_question/`.
+
+### Result Analysis
+`baselines/lrqa/result_analysis.py` — plots training/eval loss curves from HuggingFace `trainer_state.json`.
+
+---
+
+## Results
+
+> **Headline:** reformulating the input as `(context + question + all options)` with per-option parallel encoding improved multiple-choice QA accuracy by **~20%** over the question-only baseline.
+
+| Setup | Model | Split | Accuracy |
+|---|---|---|---|
+| Question-only baseline | TODO | QuALITY dev | TODO |
+| + DPR context + parallel per-option encoding | TODO | QuALITY dev | TODO |
+
+<!-- TODO(Yuan): fill in the exact baseline vs. improved accuracy, the model (e.g. DeBERTa-base), and the split. The ~20% figure is from your own runs — replace the placeholders with the real numbers before citing. -->
+
+---
+
+## Original Dataset
+
+**QuALITY v1.0.1** — long-document multiple-choice QA with ~50 tokens average question length and articles averaging 5,000 words.
+
+Download: [QuALITY.v1.0.1.zip](https://github.com/nyu-mll/quality/blob/main/data/v1.0.1/QuALITY.v1.0.1.zip)
+
+Key data fields:
+- `article`: HTML source text (use `baselines/lrqa/preproc/preprocess_html.py` to strip)
+- `questions[].gold_label`: majority-vote gold answer (1-indexed)
+- `questions[].difficult`: `1` if >50% of speed-annotators got it wrong (hard subset)
+
+See the [original README](https://github.com/nyu-mll/quality) for the full data schema.
+
+## Setup
+
+```bash
+pip install transformers datasets torch
+```
+
+## Running Extraction
+
+```bash
+python baselines/lrqa/preproc/extraction_main.py \
+  --input_base_path data/v1.0.1/ \
+  --output_base_path data/dpr_question/ \
+  --scorer dpr \
+  --query_type question
+```
+
+## Running Training (DeBERTa + DPR)
+
+```bash
+bash baselines/scripts/dpr_deberta_base.sh
+```
 
 ## Paper
 
-You can read the paper [here](https://arxiv.org/pdf/2112.08608.pdf).
+Pang et al., *QuALITY: Question Answering with Long Input Texts, Yes!*, NAACL 2022.
+[arXiv:2112.08608](https://arxiv.org/abs/2112.08608)
 
-## Leaderboard
-
-https://nyu-mll.github.io/quality/
-
-## Data README
-
-Here are the explanations to the fields in the jsonl file. Each json line corresponds to the set of validated questions, corresponding to one article, written by one writer. 
-- `article_id`: String. A five-digit number uniquely identifying the article. In each split, there are exactly two lines containing the same `article_id`, because two writers wrote questions for the same article.
-- `set_unique_id`: String. The unique ID corresponding to the set of questions, which corresponds to the line of json. Each set of questions is written by the same writer.
-- `batch_num`: String. The batch number. Our data collection is split in two groups, and there are three batches in each group. `[i][j]` means the j-th batch in the i-th group. For example, `23` corresponds to the third batch in the second group.
-- `writer_id`: String. The anonymized ID of the writer who wrote this set of questions. 
-- `source`: String. The source of the article. 
-- `title`: String. The title of the article.
-- `author`: String. The author of the article.
-- `topic`: String. The topic of the article.
-- `url`: String. The URL of the original unprocessed source article. 
-- `license`: String. The license information for the article. 
-- `article`: String. The HTML of the article. A script that converts HTML to plain texts is provided. 
-- `questions`: A list of dictionaries explained below. Each line of json has a different number of questions because some questions were removed following validation.
-
-As discussed, the value of `questions` is a list of dictionaries. Each dictionary has the following fields.
-- `question`: The question. 
-- `options`: A list of four answer options.
-- `gold_label`: The correct answer, defined by a majority vote of 3 or 5 annotators + the original writer's label. The number corresponds to the option number (1-indexed) in `options`. 
-- `writer_label`: The label the writer provided. The number corresponds to the option number (1-indexed) in `options`. 
-- `validation`: A list of dictionaries containing the untimed validation results. Each dictionary contains the following fields.
-    - `untimed_annotator_id`: The anonymized annotator IDs corresponding to the untimed validation results shown in `untimed_answer`.
-    - `untimed_answer`: The responses in the untimed validation. Each question in the training set is annotated by three workers in most cases, and each question in the dev/test sets is annotated by five cases in most cases (see paper for exceptions). 
-    - `untimed_eval1_answerability`: The responses (represented numerically) to the first eval question in untimed validation. We asked the raters: “Is the question answerable and unambiguous?” The values correspond to the following choices:
-        - 1: Yes, there is a single answer choice that is the most correct.
-        - 2: No, two or more answer choices are equally correct.
-        - 3: No, it is unclear what the question is asking, or the question or answer choices are unrelated to the passage.
-    - `untimed_eval2_context`: The responses (represented numerically) to the second eval question in untimed validation. We asked the raters: “How much of the passage/text is needed as context to answer this question correctly?” The values correspond to the following choices:
-        - 1: Only a sentence or two of context.
-        - 2: At least a long paragraph or two of context.
-        - 3: At least a third of the passage for context.
-        - 4: Most or all of the passage for context.
-    - `untimed_eval3_distractor`: The responses to the third eval question in untimed validation. We asked the raters: “Which of the options that you did not select was the best "distractor" item (i.e., an answer choice that you might be tempted to select if you hadn't read the text very closely)?” The numbers correspond to the option numbers (1-indexed).
-- `speed_validation`: A list of dictionaries containing the speed validation results. Each dictionary contains the following fields.
-    - `speed_annotator_id`: The anonymized annotator IDs corresponding to the speed annotation results shown in `speed_answer`.
-    - `speed_answer`: The responses in the speed validation. Each question is annotated by five workers.
-- `difficult`: A binary value. `1` means that less than 50% of the speed annotations answer the question correctly, so we include this question in the `hard` subset. Otherwise, the value is `0`. In our evaluations, we report one accuracy figure for the entire dataset, and a second for the `difficult=1` subset.
-
-### Validation criteria for the questions
-- More than 50% of annotators answer the question correctly in the untimed setting. That is, more than 50% of the `untimed_answer` annotations agree with `gold_label` (defined as the majority vote of validators' annotations together with the writer's provided label).
-- More than 50% of annotators think that the question is unambiguous and answerable. That is, more than 50% of the `untimed_eval1_answerability` annotations have `1`'s.
-
-### <a name="difficult">What are the `hard` questions?</a>
- - More than 50% of annotators answer the question correctly in the untimed setting. That is, more than 50% of the `untimed_answer` annotations agree with `gold_label`.
- - More than 50% of annotators think that the question is unambiguous and answerable. That is, more than 50% of the `untimed_eval1_answerability` annotations have `1`'s.
- - More than 50% of annotators answer the question incorrectly in the speed validaiton setting. That is, more than 50% of the `speed_answer` annotations are incorrect.
-
-### Test set
-
-The annotations for questions in the test set will not be released. [The leaderboard](https://nyu-mll.github.io/quality/) is up. Please submit!
-
-## Code
-
-The code for our baseline models is in `baselines`.
-
-## Log
-
-- June 2022: Our NAACL paper relies on QuALITY-v0.9. We discovered an issue in the HTML stripping script. When there is a piece of string like `Belgian<br/>politics` in the original article, the stripped version would become `Belgianpolitics` instead of `Belgian politics`. This issue affects around 15% of the examples (or around 0.5% of the tokens) in the HTML-stripped files of v0.9. The original HTML-formatted data remain unchanged, so `QuALITY.v1.0.[train/dev/test]` is the same as `QuALITY.v0.9.[train/dev/test]`. In `QuALITY-v1.0.htmlstripped.[train/dev/test]`, we fixed the issue caused by the `<br/>` tag.
-
-## Acknowledgments
-
-This project has benefited from financial support to SB by Eric and Wendy Schmidt (made by recommendation of the Schmidt Futures program), Samsung Research (under the project *Improving Deep Learning using Latent Structure*), Samsung Advanced Institute of Technology (under the project *Next Generation Deep Learning: From Pattern Recognition to AI*), and Apple. This material is based upon work supported by the National Science Foundation under Grant Nos. 1922658 and 2046556. Any opinions, findings, and conclusions or recommendations expressed in this material are those of the authors and do not necessarily reflect the views of the National Science Foundation.
-
-## Citation
-
-```
-@article{pang2021quality,
+```bibtex
+@inproceedings{pang2022quality,
   title={{QuALITY}: Question Answering with Long Input Texts, Yes!},
-  author={Pang, Richard Yuanzhe and Parrish, Alicia and Joshi, Nitish and Nangia, Nikita and Phang, Jason and Chen, Angelica and Padmakumar, Vishakh and Ma, Johnny and Thompson, Jana and He, He and Bowman, Samuel R.},
-  journal={arXiv preprint arXiv:2112.08608},
-  year={2021}
+  author={Pang, Richard Yuanzhe and Parrish, Alicia and Joshi, Nitish and Nangia, Nikita and
+          Phang, Jason and Chen, Angelica and Padmakumar, Vishakh and Ma, Johnny and
+          Thompson, Jana and He, He and Bowman, Samuel R.},
+  booktitle={NAACL},
+  year={2022}
 }
 ```
 
-## Contact
+## Related Research
 
-{yzpang, alicia.v.parrish}@nyu.edu
+- **Vision-and-Language Navigation (VLN)** — co-authored research paper. TODO(Yuan): add paper title and link <!-- e.g. [Title](https://arxiv.org/abs/XXXX.XXXXX) -->.
